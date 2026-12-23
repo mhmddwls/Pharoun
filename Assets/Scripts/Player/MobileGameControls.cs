@@ -1,7 +1,5 @@
 
 using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
 
 public class MobileGameControls : MonoBehaviour
 {
@@ -9,197 +7,130 @@ public class MobileGameControls : MonoBehaviour
     public static bool SprintHeld;
     public static bool JumpPressed;
 
-    private RectTransform knob;
-    private RectTransform joystick;
-    private const float Radius = 65f;
+    private int joystickFinger = -1;
+    private Vector2 joystickOrigin;
+    private bool mouseJoystick;
 
-    void Start()
+    private const float JoystickRadius = 85f;
+
+    void Update()
     {
         MoveInput = Vector2.zero;
         SprintHeld = false;
-        JumpPressed = false;
 
-        CreateControls();
-    }
-
-    void CreateControls()
-    {
-        GameObject canvasObject = new GameObject("Mobile Canvas");
-        Canvas canvas = canvasObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-
-        CanvasScaler scaler =
-            canvasObject.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1080, 1920);
-
-        canvasObject.AddComponent<GraphicRaycaster>();
-
-        if (FindObjectOfType<EventSystem>() == null)
+        for (int i = 0; i < Input.touchCount; i++)
         {
-            GameObject es = new GameObject("EventSystem");
-            es.AddComponent<EventSystem>();
-            es.AddComponent<StandaloneInputModule>();
+            Touch touch = Input.GetTouch(i);
+
+            if (touch.position.x < Screen.width * 0.48f)
+            {
+                if (touch.phase == TouchPhase.Began &&
+                    joystickFinger == -1 &&
+                    touch.position.y < Screen.height * 0.75f)
+                {
+                    joystickFinger = touch.fingerId;
+                    joystickOrigin = touch.position;
+                }
+
+                if (touch.fingerId == joystickFinger)
+                {
+                    if (touch.phase == TouchPhase.Ended ||
+                        touch.phase == TouchPhase.Canceled)
+                    {
+                        joystickFinger = -1;
+                        MoveInput = Vector2.zero;
+                    }
+                    else
+                    {
+                        Vector2 difference =
+                            touch.position - joystickOrigin;
+
+                        MoveInput = Vector2.ClampMagnitude(
+                            difference / JoystickRadius, 1f);
+                    }
+                }
+            }
+
+            // زر الجري أسفل يمين الشاشة
+            if (touch.position.x > Screen.width - 190 &&
+                touch.position.y < 160)
+            {
+                SprintHeld = true;
+            }
+
+            // زر القفز فوق زر الجري
+            if (touch.phase == TouchPhase.Began &&
+                touch.position.x > Screen.width - 190 &&
+                touch.position.y >= 170 &&
+                touch.position.y < 290)
+            {
+                JumpPressed = true;
+            }
         }
 
-        joystick = CreatePanel(
-            canvas.transform, "Joystick",
-            new Vector2(0, 0), new Vector2(0, 0),
-            new Vector2(160, 160), new Vector2(240, 240),
-            new Color(1, 1, 1, 0.25f)
-        );
+        // تحكم بالماوس عند تجربة اللعبة على الكمبيوتر
+        if (Input.GetMouseButtonDown(0) &&
+            Input.mousePosition.x < Screen.width * 0.48f)
+        {
+            mouseJoystick = true;
+            joystickOrigin = Input.mousePosition;
+        }
 
-        GameObject handle = CreateImage(
-            joystick, "Joystick Handle",
-            new Vector2(0.5f, 0.5f),
-            new Vector2(0.5f, 0.5f),
-            new Vector2(0, 0),
-            new Vector2(100, 100),
-            new Color(1, 1, 1, 0.65f)
-        );
+        if (Input.GetMouseButton(0) && mouseJoystick)
+        {
+            Vector2 difference =
+                (Vector2)Input.mousePosition - joystickOrigin;
 
-        knob = handle.GetComponent<RectTransform>();
+            MoveInput = Vector2.ClampMagnitude(
+                difference / JoystickRadius, 1f);
+        }
 
-        MobileJoystick pad = joystick.gameObject
-            .AddComponent<MobileJoystick>();
-        pad.Setup(knob, Radius);
+        if (Input.GetMouseButtonUp(0))
+        {
+            mouseJoystick = false;
+            MoveInput = Vector2.zero;
+        }
 
-        RectTransform sprint = CreatePanel(
-            canvas.transform, "Sprint Button",
-            new Vector2(1, 0), new Vector2(1, 0),
-            new Vector2(-190, 130), new Vector2(130, 110),
-            new Color(0.1f, 0.6f, 0.2f, 0.7f)
-        );
+        if (Input.GetKey(KeyCode.LeftShift))
+            SprintHeld = true;
 
-        AddLabel(sprint, "SPRINT");
-        sprint.gameObject.AddComponent<SprintButton>();
-
-        RectTransform jump = CreatePanel(
-            canvas.transform, "Jump Button",
-            new Vector2(1, 0), new Vector2(1, 0),
-            new Vector2(-110, 280), new Vector2(120, 120),
-            new Color(0.2f, 0.4f, 0.9f, 0.75f)
-        );
-
-        AddLabel(jump, "JUMP");
-        jump.gameObject.AddComponent<JumpButton>();
+        if (Input.GetKeyDown(KeyCode.Space))
+            JumpPressed = true;
     }
 
-    RectTransform CreatePanel(
-        Transform parent, string name,
-        Vector2 anchorMin, Vector2 anchorMax,
-        Vector2 position, Vector2 size, Color color)
+    void OnGUI()
     {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent, false);
+        float width = Screen.width;
+        float height = Screen.height;
 
-        RectTransform rect = obj.AddComponent<RectTransform>();
-        rect.anchorMin = anchorMin;
-        rect.anchorMax = anchorMax;
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
+        // عصا الحركة
+        float centerX = 115;
+        float centerY = height - 125;
 
-        Image image = obj.AddComponent<Image>();
-        image.color = color;
+        GUI.color = new Color(1, 1, 1, 0.25f);
+        GUI.Box(new Rect(centerX - 65, centerY - 65, 130, 130), "");
 
-        return rect;
-    }
+        GUI.color = Color.white;
 
-    GameObject CreateImage(
-        Transform parent, string name,
-        Vector2 anchorMin, Vector2 anchorMax,
-        Vector2 position, Vector2 size, Color color)
-    {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent, false);
+        float knobX = centerX + MoveInput.x * 40;
+        float knobY = centerY - MoveInput.y * 40;
 
-        RectTransform rect = obj.AddComponent<RectTransform>();
-        rect.anchorMin = anchorMin;
-        rect.anchorMax = anchorMax;
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
+        GUI.Box(new Rect(knobX - 22, knobY - 22, 44, 44), "MOVE");
 
-        Image image = obj.AddComponent<Image>();
-        image.color = color;
+        // زر الجري
+        GUI.color = new Color(0, 0, 0, 0.65f);
+        GUI.Box(new Rect(width - 175, height - 145, 145, 55), "");
 
-        return obj;
-    }
+        GUI.color = Color.white;
+        GUI.Label(new Rect(width - 155, height - 130, 120, 35),
+            "SPRINT");
 
-    void AddLabel(RectTransform parent, string value)
-    {
-        GameObject obj = new GameObject("Label");
-        obj.transform.SetParent(parent, false);
+        // زر القفز
+        GUI.color = new Color(0, 0, 0, 0.65f);
+        GUI.Box(new Rect(width - 175, height - 220, 145, 55), "");
 
-        RectTransform rect = obj.AddComponent<RectTransform>();
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-
-        Text label = obj.AddComponent<Text>();
-        label.text = value;
-        label.alignment = TextAnchor.MiddleCenter;
-        label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        label.fontSize = 25;
-        label.color = Color.white;
-    }
-}
-
-public class MobileJoystick : MonoBehaviour,
-    IPointerDownHandler, IDragHandler, IPointerUpHandler
-{
-    private RectTransform knob;
-    private float radius;
-
-    public void Setup(RectTransform handle, float size)
-    {
-        knob = handle;
-        radius = size;
-    }
-
-    public void OnPointerDown(PointerEventData e)
-    {
-        OnDrag(e);
-    }
-
-    public void OnDrag(PointerEventData e)
-    {
-        Vector2 local;
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            (RectTransform)transform,
-            e.position, e.pressEventCamera, out local
-        );
-
-        Vector2 value = Vector2.ClampMagnitude(local / radius, 1f);
-        MobileGameControls.MoveInput = value;
-        knob.anchoredPosition = value * radius;
-    }
-
-    public void OnPointerUp(PointerEventData e)
-    {
-        MobileGameControls.MoveInput = Vector2.zero;
-        knob.anchoredPosition = Vector2.zero;
-    }
-}
-
-public class SprintButton : MonoBehaviour,
-    IPointerDownHandler, IPointerUpHandler
-{
-    public void OnPointerDown(PointerEventData e)
-    {
-        MobileGameControls.SprintHeld = true;
-    }
-
-    public void OnPointerUp(PointerEventData e)
-    {
-        MobileGameControls.SprintHeld = false;
-    }
-}
-
-public class JumpButton : MonoBehaviour, IPointerDownHandler
-{
-    public void OnPointerDown(PointerEventData e)
-    {
-        MobileGameControls.JumpPressed = true;
+        GUI.color = Color.white;
+        GUI.Label(new Rect(width - 155, height - 205, 120, 35),
+            "JUMP");
     }
 }
