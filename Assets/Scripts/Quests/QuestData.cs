@@ -1,12 +1,12 @@
+
 using System;
-using UnityEngine;
 
 [Serializable]
 public class QuestData
 {
     public string id;
     public string title;
-    [TextArea] public string description;
+    public string description;
 
     public int requiredAmount;
     public int progress;
@@ -28,6 +28,7 @@ public class QuestData
         description = questDescription;
         requiredAmount = amount;
         reward = rewardPoints;
+
         progress = 0;
         started = false;
         completed = false;
