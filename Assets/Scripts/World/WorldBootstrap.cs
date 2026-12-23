@@ -7,13 +7,34 @@ public class WorldBootstrap : MonoBehaviour
     static void Init()
     {
         if (FindObjectOfType<WorldBootstrap>() == null)
-            new GameObject("WorldBootstrap").AddComponent<WorldBootstrap>();
+        {
+            new GameObject("WorldBootstrap")
+                .AddComponent<WorldBootstrap>();
+        }
     }
 
     Material Mat(Color color)
     {
-        Material material = new Material(Shader.Find("Standard"));
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+
+        if (shader == null)
+            shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+        if (shader == null)
+            shader = Shader.Find("Standard");
+
+        if (shader == null)
+            shader = Shader.Find("Unlit/Color");
+
+        if (shader == null)
+        {
+            Debug.LogError("No compatible shader found!");
+            return null;
+        }
+
+        Material material = new Material(shader);
         material.color = color;
+
         return material;
     }
 
@@ -25,6 +46,7 @@ public class WorldBootstrap : MonoBehaviour
         Color color)
     {
         GameObject obj = GameObject.CreatePrimitive(type);
+
         obj.name = objectName;
         obj.transform.position = position;
         obj.transform.localScale = scale;
@@ -32,7 +54,12 @@ public class WorldBootstrap : MonoBehaviour
         Renderer renderer = obj.GetComponent<Renderer>();
 
         if (renderer != null)
-            renderer.material = Mat(color);
+        {
+            Material material = Mat(color);
+
+            if (material != null)
+                renderer.material = material;
+        }
 
         return obj;
     }
@@ -49,23 +76,29 @@ public class WorldBootstrap : MonoBehaviour
     void CreateGameSystems()
     {
         if (FindObjectOfType<GameManager>() == null)
-            new GameObject("GameManager").AddComponent<GameManager>();
+            new GameObject("GameManager")
+                .AddComponent<GameManager>();
 
         if (FindObjectOfType<QuestManager>() == null)
-            new GameObject("QuestManager").AddComponent<QuestManager>();
+            new GameObject("QuestManager")
+                .AddComponent<QuestManager>();
 
         if (FindObjectOfType<SimpleHUD>() == null)
-            new GameObject("HUD").AddComponent<SimpleHUD>();
+            new GameObject("HUD")
+                .AddComponent<SimpleHUD>();
 
         if (FindObjectOfType<WeaponTouchUI>() == null)
-            new GameObject("WeaponTouchUI").AddComponent<WeaponTouchUI>();
+            new GameObject("WeaponTouchUI")
+                .AddComponent<WeaponTouchUI>();
 
         if (FindObjectOfType<QuestUI>() == null)
-            new GameObject("QuestUI").AddComponent<QuestUI>();
+            new GameObject("QuestUI")
+                .AddComponent<QuestUI>();
     }
 
     void BuildWorld()
     {
+        // Desert
         Prim(
             PrimitiveType.Cube,
             "Desert",
@@ -74,6 +107,7 @@ public class WorldBootstrap : MonoBehaviour
             new Color(0.76f, 0.62f, 0.38f)
         );
 
+        // Nile River
         Prim(
             PrimitiveType.Cube,
             "Nile",
@@ -82,9 +116,20 @@ public class WorldBootstrap : MonoBehaviour
             new Color(0.1f, 0.4f, 0.7f)
         );
 
-        Pyramid("Great Pyramid", new Vector3(-25, 0, 15), 18);
-        Pyramid("Second Pyramid", new Vector3(-48, 0, 32), 13);
+        // Pyramids
+        Pyramid(
+            "Great Pyramid",
+            new Vector3(-25, 0, 15),
+            18
+        );
 
+        Pyramid(
+            "Second Pyramid",
+            new Vector3(-48, 0, 32),
+            13
+        );
+
+        // Ancient Temple
         Prim(
             PrimitiveType.Cube,
             "Ancient Temple",
@@ -93,20 +138,27 @@ public class WorldBootstrap : MonoBehaviour
             new Color(0.72f, 0.58f, 0.4f)
         );
 
+        // Sun Light
         GameObject sun = new GameObject("Sun");
+
         Light light = sun.AddComponent<Light>();
         light.type = LightType.Directional;
         light.intensity = 1.2f;
-        sun.transform.rotation = Quaternion.Euler(50, -30, 0);
+
+        sun.transform.rotation =
+            Quaternion.Euler(50, -30, 0);
     }
 
     void CreatePlayer()
     {
         GameObject player = new GameObject("Player");
-        player.transform.position = new Vector3(0, 1, -10);
+
+        player.transform.position =
+            new Vector3(0, 1, -10);
 
         player.AddComponent<PlayerSetup>();
 
+        // Player Visual
         GameObject visual = Prim(
             PrimitiveType.Capsule,
             "PlayerVisual",
@@ -115,19 +167,32 @@ public class WorldBootstrap : MonoBehaviour
             new Color(0.2f, 0.3f, 0.2f)
         );
 
-        Destroy(visual.GetComponent<Collider>());
+        Collider visualCollider =
+            visual.GetComponent<Collider>();
+
+        if (visualCollider != null)
+            Destroy(visualCollider);
+
         visual.transform.SetParent(player.transform);
         visual.transform.localPosition = Vector3.zero;
 
-        GameObject cameraObject = new GameObject("Main Camera");
+        // Main Camera
+        GameObject cameraObject =
+            new GameObject("Main Camera");
 
-        Camera camera = cameraObject.AddComponent<Camera>();
+        Camera camera =
+            cameraObject.AddComponent<Camera>();
+
         camera.tag = "MainCamera";
 
         cameraObject.transform.SetParent(player.transform);
-        cameraObject.transform.localPosition = new Vector3(0, 2.5f, -5);
 
-        CameraLook look = cameraObject.AddComponent<CameraLook>();
+        cameraObject.transform.localPosition =
+            new Vector3(0, 2.5f, -5);
+
+        CameraLook look =
+            cameraObject.AddComponent<CameraLook>();
+
         look.player = player.transform;
     }
 
@@ -143,11 +208,22 @@ public class WorldBootstrap : MonoBehaviour
                 new Color(0.95f, 0.65f, 0.05f)
             );
 
-            artifact.GetComponent<Collider>().isTrigger = true;
-            artifact.AddComponent<Rigidbody>().isKinematic = true;
+            Collider artifactCollider =
+                artifact.GetComponent<Collider>();
 
-            Artifact data = artifact.AddComponent<Artifact>();
-            data.artifactName = "Ancient Artifact " + (i + 1);
+            if (artifactCollider != null)
+                artifactCollider.isTrigger = true;
+
+            Rigidbody body =
+                artifact.AddComponent<Rigidbody>();
+
+            body.isKinematic = true;
+
+            Artifact data =
+                artifact.AddComponent<Artifact>();
+
+            data.artifactName =
+                "Ancient Artifact " + (i + 1);
         }
     }
 
@@ -164,7 +240,10 @@ public class WorldBootstrap : MonoBehaviour
         enemy.AddComponent<Enemy>();
     }
 
-    void Pyramid(string objectName, Vector3 position, float height)
+    void Pyramid(
+        string objectName,
+        Vector3 position,
+        float height)
     {
         GameObject pyramid = Prim(
             PrimitiveType.Cube,
@@ -174,6 +253,7 @@ public class WorldBootstrap : MonoBehaviour
             new Color(0.78f, 0.67f, 0.48f)
         );
 
-        pyramid.transform.rotation = Quaternion.Euler(0, 45, 0);
+        pyramid.transform.rotation =
+            Quaternion.Euler(0, 45, 0);
     }
 }
