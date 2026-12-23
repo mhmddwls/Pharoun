@@ -8,7 +8,7 @@ public class Enemy : MonoBehaviour
     public int health = 100;
 
     [Header("Movement")]
-    public float detectionRange = 18f;
+    public float detectionRange = 20f;
     public float attackRange = 2f;
     public float moveSpeed = 2.5f;
     public float rotationSpeed = 6f;
@@ -16,6 +16,9 @@ public class Enemy : MonoBehaviour
     [Header("Attack")]
     public float attackDamage = 10f;
     public float attackCooldown = 1.5f;
+
+    [Header("Rewards")]
+    public int experienceReward = 30;
 
     private Transform player;
     private PlayerHealth playerHealth;
@@ -39,32 +42,25 @@ public class Enemy : MonoBehaviour
         }
 
         float distance = Vector3.Distance(
-            transform.position,
-            player.position
+            transform.position, player.position
         );
 
-        if (distance > detectionRange)
-            return;
+        if (distance > detectionRange) return;
 
         if (distance > attackRange)
-        {
             ChasePlayer();
-        }
         else
-        {
             AttackPlayer();
-        }
     }
 
     void FindPlayer()
     {
         GameObject target = GameObject.Find("Player");
 
-        if (target != null)
-        {
-            player = target.transform;
-            playerHealth = target.GetComponent<PlayerHealth>();
-        }
+        if (target == null) return;
+
+        player = target.transform;
+        playerHealth = target.GetComponent<PlayerHealth>();
     }
 
     void ChasePlayer()
@@ -72,8 +68,7 @@ public class Enemy : MonoBehaviour
         Vector3 direction = player.position - transform.position;
         direction.y = 0f;
 
-        if (direction.sqrMagnitude < 0.01f)
-            return;
+        if (direction.sqrMagnitude < 0.01f) return;
 
         Quaternion rotation = Quaternion.LookRotation(direction);
 
@@ -83,8 +78,10 @@ public class Enemy : MonoBehaviour
             rotationSpeed * Time.deltaTime
         );
 
-        transform.position +=
+        Vector3 movement =
             transform.forward * moveSpeed * Time.deltaTime;
+
+        transform.position += movement;
     }
 
     void AttackPlayer()
@@ -94,11 +91,9 @@ public class Enemy : MonoBehaviour
 
         if (direction.sqrMagnitude > 0.01f)
         {
-            Quaternion rotation = Quaternion.LookRotation(direction);
-
             transform.rotation = Quaternion.Slerp(
                 transform.rotation,
-                rotation,
+                Quaternion.LookRotation(direction),
                 rotationSpeed * Time.deltaTime
             );
         }
@@ -108,10 +103,7 @@ public class Enemy : MonoBehaviour
             nextAttackTime = Time.time + attackCooldown;
 
             if (playerHealth != null)
-            {
                 playerHealth.TakeDamage(attackDamage);
-                Debug.Log("Enemy attacked player!");
-            }
         }
     }
 
@@ -121,6 +113,8 @@ public class Enemy : MonoBehaviour
 
         health -= Mathf.Abs(damage);
 
+        Debug.Log("Enemy health: " + health);
+
         if (health <= 0)
             Die();
     }
@@ -129,7 +123,17 @@ public class Enemy : MonoBehaviour
     {
         isDead = true;
 
-        Debug.Log("Enemy defeated!");
+        GameObject target = GameObject.Find("Player");
+
+        if (target != null)
+        {
+            PlayerStats stats = target.GetComponent<PlayerStats>();
+
+            if (stats != null)
+                stats.AddExperience(experienceReward);
+        }
+
+        Debug.Log("Enemy defeated! XP +" + experienceReward);
 
         Destroy(gameObject);
     }
