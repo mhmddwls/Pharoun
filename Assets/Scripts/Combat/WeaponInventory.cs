@@ -1,56 +1,64 @@
 
+using System.Collections;
 using UnityEngine;
+
+[System.Serializable]
+public class WeaponData
+{
+    public string weaponName;
+    public int damage;
+    public float range;
+    public float fireRate;
+    public int magazineSize;
+    public int ammo;
+    public int reserveAmmo;
+
+    public WeaponData(
+        string name, int dmg, float weaponRange,
+        float rate, int magazine, int reserve)
+    {
+        weaponName = name;
+        damage = dmg;
+        range = weaponRange;
+        fireRate = rate;
+        magazineSize = magazine;
+        ammo = magazine;
+        reserveAmmo = reserve;
+    }
+}
 
 public class WeaponInventory : MonoBehaviour
 {
-    [System.Serializable]
-    public class WeaponData
+    public WeaponData[] weapons;
+    public int selectedWeapon;
+
+    private float nextFireTime;
+    private bool reloading;
+
+    public WeaponData CurrentWeapon
     {
-        public string weaponName;
-        public float damage;
-        public float range;
-        public float fireRate;
-        public int magazineSize;
-        public int ammo;
-        public int reserveAmmo;
+        get
+        {
+            if (weapons == null || weapons.Length == 0)
+                return null;
+
+            selectedWeapon = Mathf.Clamp(
+                selectedWeapon, 0, weapons.Length - 1
+            );
+
+            return weapons[selectedWeapon];
+        }
     }
 
-    public WeaponData[] weapons =
+    void Awake()
     {
-        new WeaponData {
-            weaponName = "Pistol",
-            damage = 25,
-            range = 30,
-            fireRate = 0.35f,
-            magazineSize = 12,
-            ammo = 12,
-            reserveAmmo = 60
-        },
-        new WeaponData {
-            weaponName = "Rifle",
-            damage = 35,
-            range = 70,
-            fireRate = 0.12f,
-            magazineSize = 30,
-            ammo = 30,
-            reserveAmmo = 120
-        },
-        new WeaponData {
-            weaponName = "Bow",
-            damage = 50,
-            range = 40,
-            fireRate = 0.8f,
-            magazineSize = 1,
-            ammo = 1,
-            reserveAmmo = 20
-        }
-    };
-
-    public int selectedWeapon;
-    public bool IsReloading { get; private set; }
-
-    float nextFire;
-    WeaponData Current => weapons[selectedWeapon];
+        weapons = new WeaponData[]
+        {
+            new WeaponData("Ancient Sword", 35, 3f, 0.8f, 1, 0),
+            new WeaponData("Pharaoh Bow", 45, 35f, 1.2f, 5, 25),
+            new WeaponData("Royal Spear", 60, 12f, 1.5f, 3, 15)
+        };
+    }
 
     void Update()
     {
@@ -67,25 +75,43 @@ public class WeaponInventory : MonoBehaviour
 
     public void SelectWeapon(int index)
     {
-        if (index >= 0 && index < weapons.Length)
-            selectedWeapon = index;
+        if (weapons == null || index < 0 ||
+            index >= weapons.Length)
+            return;
+
+        selectedWeapon = index;
+        reloading = false;
+
+        StopAllCoroutines();
+
+        Debug.Log("Selected: " + CurrentWeapon.weaponName);
+    }
+
+    public void NextWeapon()
+    {
+        if (weapons == null || weapons.Length == 0) return;
+
+        SelectWeapon((selectedWeapon + 1) % weapons.Length);
     }
 
     public void Fire()
     {
-        if (IsReloading || Time.time < nextFire)
-            return;
+        WeaponData weapon = CurrentWeapon;
 
-        if (Current.ammo <= 0)
+        if (weapon == null || reloading) return;
+        if (Time.time < nextFireTime) return;
+
+        if (weapon.ammo <= 0)
         {
-            Reload();
+            Debug.Log("No ammunition! Reload.");
             return;
         }
 
-        nextFire = Time.time + Current.fireRate;
-        Current.ammo--;
+        nextFireTime = Time.time + weapon.fireRate;
+        weapon.ammo--;
 
         Camera cam = Camera.main;
+
         if (cam == null) return;
 
         RaycastHit hit;
@@ -94,49 +120,57 @@ public class WeaponInventory : MonoBehaviour
             cam.transform.position,
             cam.transform.forward,
             out hit,
-            Current.range))
+            weapon.range))
         {
             Enemy enemy =
                 hit.collider.GetComponentInParent<Enemy>();
 
             if (enemy != null)
-                enemy.TakeDamage(Mathf.RoundToInt(Current.damage));
+                enemy.TakeDamage(weapon.damage);
         }
-
-        Debug.Log(Current.weaponName + " fired");
     }
 
     public void Reload()
     {
-        if (IsReloading || Current.ammo >= Current.magazineSize ||
-            Current.reserveAmmo <= 0)
-            return;
-
-        StartCoroutine(ReloadRoutine());
+        if (!reloading && CurrentWeapon != null)
+            StartCoroutine(ReloadRoutine());
     }
 
-    System.Collections.IEnumerator ReloadRoutine()
+    IEnumerator ReloadRoutine()
     {
-        IsReloading = true;
+        WeaponData weapon = CurrentWeapon;
+
+        if (weapon == null ||
+            weapon.ammo >= weapon.magazineSize ||
+            weapon.reserveAmmo <= 0)
+            yield break;
+
+        reloading = true;
+
+        Debug.Log("Reloading...");
+
         yield return new WaitForSeconds(1.5f);
 
-        int needed = Current.magazineSize - Current.ammo;
-        int amount = Mathf.Min(needed, Current.reserveAmmo);
+        int needed = weapon.magazineSize - weapon.ammo;
+        int amount = Mathf.Min(needed, weapon.reserveAmmo);
 
-        Current.ammo += amount;
-        Current.reserveAmmo -= amount;
+        weapon.ammo += amount;
+        weapon.reserveAmmo -= amount;
 
-        IsReloading = false;
-    }
+        reloading = false;
 
-    public void NextWeapon()
-    {
-        SelectWeapon((selectedWeapon + 1) % weapons.Length);
+        Debug.Log("Reload complete!");
     }
 
     public string GetWeaponInfo()
     {
-        return Current.weaponName + "  " +
-            Current.ammo + "/" + Current.reserveAmmo;
+        WeaponData weapon = CurrentWeapon;
+
+        if (weapon == null) return "NO WEAPON";
+
+        return weapon.weaponName +
+            "\nAMMO: " + weapon.ammo +
+            " / " + weapon.reserveAmmo +
+            "\nDAMAGE: " + weapon.damage;
     }
 }
