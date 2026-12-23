@@ -1,9 +1,9 @@
+
 using UnityEngine;
 
 public class StoryTrigger : MonoBehaviour
 {
     public string missionId;
-
     private bool activated;
 
     void OnTriggerEnter(Collider other)
@@ -14,6 +14,9 @@ public class StoryTrigger : MonoBehaviour
             return;
 
         if (StoryManager.Instance == null)
+            return;
+
+        if (!StoryManager.Instance.IsCurrentMission(missionId))
             return;
 
         activated = true;
