@@ -1,0 +1,1 @@
+WorldBootstrap creates a demo world at runtime when the game starts.
