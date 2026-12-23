@@ -11,19 +11,21 @@ public class PlayerController : MonoBehaviour
     public float rotationSpeed = 12f;
 
     private CharacterController controller;
-    private PlayerStamina stamina;
     private Vector3 velocity;
 
     void Awake()
     {
         controller = GetComponent<CharacterController>();
-        stamina = GetComponent<PlayerStamina>();
     }
 
     void Update()
     {
-        if (GetComponent<PlayerHealth>() != null &&
-            GetComponent<PlayerHealth>().IsDead)
+        if (controller == null || !controller.enabled)
+            return;
+
+        PlayerHealth health = GetComponent<PlayerHealth>();
+
+        if (health != null && health.IsDead)
             return;
 
         Vector2 input = MobileGameControls.MoveInput;
@@ -43,10 +45,6 @@ public class PlayerController : MonoBehaviour
             transform.forward * input.y;
 
         bool sprint = MobileGameControls.SprintHeld;
-
-        if (stamina != null && !stamina.CanSprint)
-            sprint = false;
-
         float speed = sprint ? sprintSpeed : walkSpeed;
 
         controller.Move(move * speed * Time.deltaTime);
@@ -68,7 +66,6 @@ public class PlayerController : MonoBehaviour
         }
 
         velocity.y += gravity * Time.deltaTime;
-
         controller.Move(velocity * Time.deltaTime);
     }
 }
