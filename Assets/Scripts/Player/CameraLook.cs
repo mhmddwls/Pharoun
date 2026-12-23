@@ -8,7 +8,7 @@ public class CameraLook : MonoBehaviour
     public float minAngle = -35f;
     public float maxAngle = 65f;
 
-    float pitch;
+    private float pitch = 15f;
 
     void Start()
     {
@@ -18,35 +18,35 @@ public class CameraLook : MonoBehaviour
 
     void Update()
     {
-        float x = 0;
-        float y = 0;
+        float deltaX = 0f;
+        float deltaY = 0f;
 
-        if (Input.touchCount > 0)
+        for (int i = 0; i < Input.touchCount; i++)
         {
-            Touch t = Input.GetTouch(0);
+            Touch touch = Input.GetTouch(i);
 
-            if (t.position.x > Screen.width * 0.35f &&
-                t.position.y > Screen.height * 0.25f)
+            if (touch.position.x > Screen.width * 0.35f &&
+                touch.position.y > Screen.height * 0.25f)
             {
-                x = t.deltaPosition.x;
-                y = t.deltaPosition.y;
+                deltaX += touch.deltaPosition.x;
+                deltaY += touch.deltaPosition.y;
             }
         }
-        else
+
+        if (Input.touchCount == 0 &&
+            Input.GetMouseButton(0))
         {
-            if (Input.GetMouseButton(0))
-            {
-                x = Input.GetAxis("Mouse X") * 10f;
-                y = Input.GetAxis("Mouse Y") * 10f;
-            }
+            deltaX = Input.GetAxis("Mouse X") * 10f;
+            deltaY = Input.GetAxis("Mouse Y") * 10f;
         }
 
         if (player != null)
-            player.Rotate(Vector3.up, x * sensitivity);
+            player.Rotate(Vector3.up, deltaX * sensitivity);
 
-        pitch -= y * sensitivity;
+        pitch -= deltaY * sensitivity;
         pitch = Mathf.Clamp(pitch, minAngle, maxAngle);
 
-        transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        transform.localRotation =
+            Quaternion.Euler(pitch, 0f, 0f);
     }
 }
