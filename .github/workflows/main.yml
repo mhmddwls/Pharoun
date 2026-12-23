@@ -25,7 +25,9 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
+          unityVersion: 2022.3.29f1
           targetPlatform: Android
+          buildMethod: PharaohBuild.BuildAndroid
           buildsPath: build
           buildName: Pharaoh.apk
           allowDirtyBuild: true
@@ -34,5 +36,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Pharaoh-Android-APK
-          path: build/Android/
-          if-no-files-found: warn
+          path: build/Android/Pharaoh.apk
+          if-no-files-found: error
