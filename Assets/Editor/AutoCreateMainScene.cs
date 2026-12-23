@@ -1,10 +1,9 @@
 
-#if UNITY_EDITOR
-using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using System.IO;
 
 [InitializeOnLoad]
 public static class AutoCreateMainScene
@@ -14,28 +13,42 @@ public static class AutoCreateMainScene
         EditorApplication.delayCall += CreateMainScene;
     }
 
-    private static void CreateMainScene()
+    static void CreateMainScene()
     {
-        const string folder = "Assets/Scenes";
-        const string scenePath = "Assets/Scenes/Main.unity";
+        string folder = "Assets/Scenes";
+        string path = folder + "/Main.unity";
 
-        if (File.Exists(scenePath))
-            return;
+        if (!Directory.Exists(folder))
+            Directory.CreateDirectory(folder);
 
-        Directory.CreateDirectory(folder);
+        if (!File.Exists(path))
+        {
+            Scene scene = EditorSceneManager.NewScene(
+                NewSceneSetup.EmptyScene,
+                NewSceneMode.Single
+            );
 
-        Scene scene = EditorSceneManager.NewScene(
-            NewSceneSetup.DefaultGameObjects,
-            NewSceneMode.Single
-        );
+            GameObject cameraObject = new GameObject("Main Camera");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            cameraObject.tag = "MainCamera";
+            cameraObject.transform.position = new Vector3(0, 5, -10);
+            cameraObject.transform.LookAt(Vector3.zero);
 
-        GameObject world = new GameObject("WorldBootstrap");
-        world.AddComponent<WorldBootstrap>();
+            GameObject lightObject = new GameObject("Directional Light");
+            Light light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
 
-        EditorSceneManager.SaveScene(scene, scenePath);
+            EditorSceneManager.SaveScene(scene, path);
+        }
+
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(path, true)
+        };
+
+        AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        Debug.Log("Pharoun Main Scene Created!");
+        Debug.Log("Main scene created and added to Build Settings.");
     }
 }
-#endif
