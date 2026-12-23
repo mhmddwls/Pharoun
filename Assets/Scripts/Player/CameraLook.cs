@@ -5,14 +5,14 @@ public class CameraLook : MonoBehaviour
 {
     public Transform player;
     public float sensitivity = 0.15f;
-    public float minAngle = -35f;
+    public float minAngle = -25f;
     public float maxAngle = 65f;
 
     private float pitch = 15f;
 
     void Start()
     {
-        if (player == null)
+        if (player == null && transform.parent != null)
             player = transform.parent;
     }
 
@@ -25,8 +25,9 @@ public class CameraLook : MonoBehaviour
         {
             Touch touch = Input.GetTouch(i);
 
-            if (touch.position.x > Screen.width * 0.35f &&
-                touch.position.y > Screen.height * 0.25f)
+            // الكاميرا تعمل في النصف الأيمن وأعلى الشاشة فقط
+            if (touch.position.x > Screen.width * 0.48f &&
+                touch.position.y > Screen.height * 0.35f)
             {
                 deltaX += touch.deltaPosition.x;
                 deltaY += touch.deltaPosition.y;
