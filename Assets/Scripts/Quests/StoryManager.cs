@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,6 +16,9 @@ public class StoryManager : MonoBehaviour
     private Text titleText;
     private Text descriptionText;
     private Text progressText;
+
+    private const string SaveMissionKey = "story_current";
+    private const string SaveCompletedKey = "story_completed";
 
     [RuntimeInitializeOnLoadMethod(
         RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -81,18 +85,24 @@ public class StoryManager : MonoBehaviour
         ));
     }
 
-    public void CompleteMission(string missionId)
+    public bool IsCurrentMission(string missionId)
     {
-        if (storyCompleted) return;
+        if (storyCompleted)
+            return false;
 
         if (currentMission < 0 ||
             currentMission >= missions.Count)
+            return false;
+
+        return missions[currentMission].id == missionId;
+    }
+
+    public void CompleteMission(string missionId)
+    {
+        if (!IsCurrentMission(missionId))
             return;
 
         StoryMission mission = missions[currentMission];
-
-        if (mission.id != missionId || mission.completed)
-            return;
 
         mission.completed = true;
 
@@ -107,11 +117,16 @@ public class StoryManager : MonoBehaviour
                 stats.AddExperience(mission.rewardXP);
         }
 
+        Debug.Log(
+            "MISSION COMPLETED: " + mission.title
+        );
+
         currentMission++;
 
         if (currentMission >= missions.Count)
         {
             storyCompleted = true;
+
             Debug.Log("MAIN STORY COMPLETED!");
         }
         else
@@ -137,15 +152,24 @@ public class StoryManager : MonoBehaviour
         return missions[currentMission].title;
     }
 
+    public string GetCurrentDescription()
+    {
+        if (storyCompleted ||
+            currentMission >= missions.Count)
+            return "You completed the main story!";
+
+        return missions[currentMission].description;
+    }
+
     void SaveProgress()
     {
         PlayerPrefs.SetInt(
-            "story_current",
+            SaveMissionKey,
             currentMission
         );
 
         PlayerPrefs.SetInt(
-            "story_completed",
+            SaveCompletedKey,
             storyCompleted ? 1 : 0
         );
 
@@ -155,11 +179,11 @@ public class StoryManager : MonoBehaviour
     void LoadProgress()
     {
         currentMission = PlayerPrefs.GetInt(
-            "story_current", 0
+            SaveMissionKey, 0
         );
 
         storyCompleted = PlayerPrefs.GetInt(
-            "story_completed", 0
+            SaveCompletedKey, 0
         ) == 1;
 
         currentMission = Mathf.Clamp(
@@ -167,14 +191,36 @@ public class StoryManager : MonoBehaviour
         );
 
         for (int i = 0; i < missions.Count; i++)
-            missions[i].completed = i < currentMission;
+        {
+            missions[i].completed =
+                i < currentMission;
+        }
 
         if (currentMission >= missions.Count)
             storyCompleted = true;
     }
 
+    public void ResetStory()
+    {
+        currentMission = 0;
+        storyCompleted = false;
+
+        foreach (StoryMission mission in missions)
+        {
+            mission.completed = false;
+        }
+
+        SaveProgress();
+        RefreshUI();
+
+        Debug.Log("Story progress reset.");
+    }
+
     void CreateStoryUI()
     {
+        if (GameObject.Find("StoryCanvas") != null)
+            return;
+
         GameObject canvasObject =
             new GameObject("StoryCanvas");
 
@@ -195,8 +241,12 @@ public class StoryManager : MonoBehaviour
 
         canvasObject.AddComponent<GraphicRaycaster>();
 
-        GameObject panel = new GameObject("StoryPanel");
-        panel.transform.SetParent(canvas.transform, false);
+        GameObject panel =
+            new GameObject("StoryPanel");
+
+        panel.transform.SetParent(
+            canvas.transform, false
+        );
 
         RectTransform panelRect =
             panel.AddComponent<RectTransform>();
@@ -204,13 +254,16 @@ public class StoryManager : MonoBehaviour
         panelRect.anchorMin = new Vector2(0, 1);
         panelRect.anchorMax = new Vector2(0, 1);
         panelRect.pivot = new Vector2(0, 1);
+
         panelRect.anchoredPosition =
             new Vector2(20, -210);
 
         panelRect.sizeDelta =
             new Vector2(420, 125);
 
-        Image background = panel.AddComponent<Image>();
+        Image background =
+            panel.AddComponent<Image>();
+
         background.color =
             new Color(0.05f, 0.04f, 0.02f, 0.85f);
 
@@ -242,7 +295,9 @@ public class StoryManager : MonoBehaviour
         Vector2 anchor,
         string content)
     {
-        GameObject obj = new GameObject(objectName);
+        GameObject obj =
+            new GameObject(objectName);
+
         obj.transform.SetParent(parent, false);
 
         RectTransform rect =
@@ -250,16 +305,25 @@ public class StoryManager : MonoBehaviour
 
         rect.anchorMin = anchor;
         rect.anchorMax = anchor;
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = new Vector2(400, 30);
+
+        rect.pivot =
+            new Vector2(0.5f, 0.5f);
+
+        rect.anchoredPosition =
+            Vector2.zero;
+
+        rect.sizeDelta =
+            new Vector2(400, 30);
 
         Text text = obj.AddComponent<Text>();
+
         text.font =
             Resources.GetBuiltinResource<Font>("Arial.ttf");
 
         text.fontSize = 19;
-        text.alignment = TextAnchor.MiddleCenter;
+        text.alignment =
+            TextAnchor.MiddleCenter;
+
         text.color = Color.white;
         text.text = content;
 
@@ -268,25 +332,39 @@ public class StoryManager : MonoBehaviour
 
     void RefreshUI()
     {
-        if (titleText == null) return;
+        if (titleText == null ||
+            descriptionText == null ||
+            progressText == null)
+            return;
 
         if (storyCompleted)
         {
-            titleText.text = "MAIN STORY COMPLETED";
+            titleText.text =
+                "MAIN STORY COMPLETED";
+
             descriptionText.text =
                 "You discovered the secrets of ancient Egypt!";
-            progressText.text = "ALL MISSIONS COMPLETE";
+
+            progressText.text =
+                "ALL MISSIONS COMPLETE";
+
             return;
         }
 
-        StoryMission mission = missions[currentMission];
+        if (currentMission >= missions.Count)
+            return;
+
+        StoryMission mission =
+            missions[currentMission];
 
         titleText.text = mission.title;
-        descriptionText.text = mission.description;
+
+        descriptionText.text =
+            mission.description;
 
         progressText.text =
             "MISSION " + (currentMission + 1) +
             " / " + missions.Count +
-            "  |  REWARD: " + mission.rewardXP + " XP";
+            " | REWARD: " + mission.rewardXP + " XP";
     }
 }
